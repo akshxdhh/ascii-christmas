@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<!-- crafted by akshxdhh · 2026 -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="author" content="akshxdhh" />
+    <title>The Last Christmas Star · 3D ASCII</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Cinzel:wght@500;600&family=JetBrains+Mono:wght@400;700&family=Playfair+Display:ital,wght@0,400;0,500;1,400&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="scene-canvas" aria-label="Interactive 3D ASCII Christmas Tree"></canvas>
+
+      <div class="vignette-overlay" aria-hidden="true"></div>
+
+      <!-- Enter Experience Gate (unlocks Web Audio & preloaded narration) -->
+      <div id="enter-gate" class="enter-gate" aria-hidden="false">
+        <div class="enter-card">
+          <p class="enter-kicker">A 3D ASCII CHRISTMAS STORY</p>
+          <h2 class="enter-title">The Last Christmas Star</h2>
+          <p id="enter-personal" class="enter-personal" hidden></p>
+          <button id="btn-enter" class="enter-btn" type="button" disabled>
+            <span id="enter-btn-label">LOADING AUDIO…</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Synchronized Film Narration Subtitles + Skip -->
+      <div id="story-hud" class="story-hud" hidden>
+        <p id="narration-subtitle" class="narration-subtitle" aria-live="polite"></p>
+        <button id="btn-skip-story" class="skip-story-btn" type="button" aria-label="Skip Intro">
+          Skip ▸
+        </button>
+      </div>
+
+      <!-- Final Reveal Royal Title -->
+      <header class="title-header" id="hud-header">
+        <h1 class="main-title">Merry Christmas</h1>
+        <p id="personal-greeting" class="personal-greeting is-empty" aria-live="polite"></p>
+        <p id="gift-hunt-hint" class="gift-hunt-hint" hidden>Tap a gift beneath the tree to find yours</p>
+      </header>
+
+      <!-- Gift Discovery Toast -->
+      <div id="gift-toast" class="gift-toast" role="status" aria-live="polite" hidden></div>
+
+      <!-- Minimal Floating Controls Pill -->
+      <footer class="bottom-bar" id="hud-footer">
+        <div class="controls-pill" role="group" aria-label="Controls">
+          <button id="btn-mute" class="ctrl-btn is-active" type="button" aria-label="Mute or Unmute Audio" title="Mute / Unmute" aria-pressed="false">
+            <span class="ctrl-icon" id="mute-icon">♫</span>
+          </button>
+          <button id="btn-mixer" class="ctrl-btn" type="button" aria-label="Volume Mixer" title="Volume &amp; Tracks" aria-expanded="false">
+            <span class="ctrl-icon">≡</span>
+          </button>
+          <span class="ctrl-divider" aria-hidden="true"></span>
+          <button id="btn-rotate" class="ctrl-btn is-active" type="button" aria-label="Toggle Rotation" title="Rotation" aria-pressed="true">
+            <span class="ctrl-icon">↻</span>
+          </button>
+          <button id="btn-reset" class="ctrl-btn" type="button" aria-label="Center View" title="Center">
+            <span class="ctrl-icon">⌖</span>
+          </button>
+          <span class="ctrl-divider" aria-hidden="true"></span>
+          <button id="btn-share" class="ctrl-btn" type="button" aria-label="Share Personalized Greeting" title="Share">
+            <span class="ctrl-icon">↗</span>
+          </button>
+          <button id="btn-replay" class="ctrl-btn" type="button" aria-label="Replay Story" title="Replay Story">
+            <span class="ctrl-icon">✦</span>
+          </button>
+          <button id="btn-hud" class="ctrl-btn" type="button" aria-label="Hide Interface" title="Hide UI (H)">
+            <span class="ctrl-icon">◌</span>
+          </button>
+        </div>
+      </footer>
+
+      <!-- Independent Audio Track Mixer Popover -->
+      <div id="audio-mixer" class="audio-mixer" hidden>
+        <div class="mixer-row">
+          <label for="vol-master">Master</label>
+          <input id="vol-master" type="range" min="0" max="1" step="0.02" value="0.92" />
+        </div>
+        <div class="mixer-row">
+          <label for="vol-narration">Voice</label>
+          <input id="vol-narration" type="range" min="0" max="1" step="0.02" value="1" />
+        </div>
+        <div class="mixer-row">
+          <label for="vol-sfx">SFX / Bells</label>
+          <input id="vol-sfx" type="range" min="0" max="1" step="0.02" value="0.46" />
+        </div>
+        <div class="mixer-row">
+          <label for="vol-music">Orchestra</label>
+          <input id="vol-music" type="range" min="0" max="1" step="0.02" value="0.56" />
+        </div>
+      </div>
+
+      <button id="btn-restore-hud" class="restore-hud-btn" type="button" aria-label="Show Interface" title="Show UI (H)" aria-hidden="true">
+        *
+      </button>
+
+      <!-- Watermark -->
+      <div id="author-watermark" class="author-watermark">crafted by akshxdhh</div>
+
+      <!-- Personalized Gift Card Reveal Modal -->
+      <div id="gift-card-modal" class="share-modal" role="dialog" aria-modal="true" aria-labelledby="gift-card-heading" hidden>
+        <div class="gift-card">
+          <button id="btn-close-gift" class="share-close" type="button" aria-label="Close Gift Card">×</button>
+          <p class="gift-card-kicker">✦ YOUR CHRISTMAS GIFT ✦</p>
+          <h2 id="gift-card-heading" class="gift-card-heading"></h2>
+          <p id="gift-card-message" class="gift-card-message"></p>
+          <p id="gift-card-custom" class="gift-card-custom" hidden></p>
+          <div class="gift-card-actions">
+            <button id="btn-another-wish" class="share-btn share-btn-primary" type="button">Another Wish</button>
+            <button id="btn-done-gift" class="share-btn" type="button">Close</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Personalized Share Modal -->
+      <div id="share-modal" class="share-modal" role="dialog" aria-modal="true" aria-labelledby="share-modal-title" hidden>
+        <div class="share-card">
+          <button id="btn-close-share" class="share-close" type="button" aria-label="Close">×</button>
+          <h2 id="share-modal-title" class="share-title">Share Greeting</h2>
+          <label class="share-field">
+            <span>Recipient Name</span>
+            <input id="share-name-input" type="text" maxlength="32" placeholder="e.g. Sarah" autocomplete="off" />
+          </label>
+          <label class="share-field">
+            <span>Note (Optional)</span>
+            <input id="share-msg-input" type="text" maxlength="64" placeholder="Wishing you warmth &amp; wonder" autocomplete="off" />
+          </label>
+          <div id="share-url-preview" class="share-url-box"></div>
+          <div class="share-actions">
+            <button id="btn-copy-link" class="share-btn share-btn-primary" type="button">Copy Link</button>
+            <button id="btn-native-share" class="share-btn" type="button">Share</button>
+            <button id="btn-preview-greeting" class="share-btn" type="button">Preview</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,39 @@
+{
+  "story": {
+    "file": "audio/narration/story.mp3",
+    "duration": 53.002,
+    "leadIn": 1.2,
+    "sceneStarts": {
+      "1": 0.0,
+      "2": 9.15,
+      "3": 20.05,
+      "4": 28.95,
+      "5": 39.75
+    },
+    "climaxSilenceStart": 54.55,
+    "climaxSurgeStart": 55.75,
+    "merryPlayAt": 56.3,
+    "merryVisualAt": 56.52,
+    "cues": [
+      { "id": "01", "scene": 1, "start": 1.35, "end": 5.25, "text": "Somewhere, beyond the lights... beyond the noise..." },
+      { "id": "02", "scene": 1, "start": 5.95, "end": 9.05, "text": "there is a place where Christmas never fades." },
+      { "id": "03", "scene": 2, "start": 9.55, "end": 14.65, "text": "They say that once every year, a little star awakens in the winter sky." },
+      { "id": "04", "scene": 2, "start": 14.90, "end": 18.65, "text": "A star that carries something the world is slowly forgetting..." },
+      { "id": "05", "scene": 2, "start": 19.30, "end": 20.15, "emphasis": true, "text": "Wonder." },
+      { "id": "06", "scene": 3, "start": 20.35, "end": 25.60, "text": "And when the longest night arrives... its light searches for something worth illuminating." },
+      { "id": "07", "scene": 3, "start": 25.90, "end": 28.85, "text": "Something beautiful. Something timeless." },
+      { "id": "08", "scene": 4, "start": 29.30, "end": 32.85, "text": "From a single spark... comes a thousand little lights." },
+      { "id": "09", "scene": 4, "start": 33.30, "end": 35.75, "text": "From the silence... comes a little magic." },
+      { "id": "10", "scene": 4, "start": 36.20, "end": 39.75, "text": "And from the darkness... something wonderful takes shape." },
+      { "id": "11", "scene": 5, "start": 40.00, "end": 43.95, "text": "Perhaps Christmas was never about how brightly the world could shine..." },
+      { "id": "12", "scene": 5, "start": 44.35, "end": 48.75, "text": "but about the little lights we create... and the warmth we leave behind." },
+      { "id": "13", "scene": 5, "start": 49.05, "end": 51.05, "text": "So, wherever you are..." },
+      { "id": "14", "scene": 5, "start": 51.40, "end": 54.05, "emphasis": true, "text": "May your world always have a little magic." }
+    ]
+  },
+  "greeting": {
+    "file": "audio/narration/merry_christmas.mp3",
+    "duration": 2.116,
+    "onset": 0.22
+  }
+}
