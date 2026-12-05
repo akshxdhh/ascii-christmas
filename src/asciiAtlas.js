@@ -66,15 +66,18 @@ export function createAsciiAtlasTexture(maxAnisotropy = 4) {
   glowCanvas.height = height;
   const gCtx = glowCanvas.getContext('2d');
 
-  const fontSize = 74;
+  const fontSize = 78;
   const setupCtx = (ctx) => {
     ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineJoin = 'round';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = `700 ${fontSize}px "JetBrains Mono", "Cascadia Mono", "Consolas", "Courier New", monospace`;
   };
   setupCtx(sCtx);
   setupCtx(gCtx);
+  sCtx.lineWidth = 1.4;
 
   gCtx.shadowColor = '#ffffff';
   gCtx.shadowBlur = 14;
@@ -90,6 +93,7 @@ export function createAsciiAtlasTexture(maxAnisotropy = 4) {
       sCtx.save();
       sCtx.font = `800 ${fontSize + 8}px "JetBrains Mono", "Cascadia Mono", "Consolas", "Courier New", monospace`;
       sCtx.fillText(char, cx, cy);
+      sCtx.strokeText(char, cx, cy);
       sCtx.restore();
 
       gCtx.save();
@@ -99,6 +103,7 @@ export function createAsciiAtlasTexture(maxAnisotropy = 4) {
       gCtx.restore();
     } else {
       sCtx.fillText(char, cx, cy);
+      sCtx.strokeText(char, cx, cy);
       // Draw twice into glow buffer for rich optical falloff without hard edges
       gCtx.fillText(char, cx, cy);
       gCtx.fillText(char, cx, cy);

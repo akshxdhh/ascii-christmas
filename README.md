@@ -1,40 +1,32 @@
-# The Last Christmas Star · Cinematic 3D ASCII Christmas Tree
+# The Last Christmas Star — 3D ASCII Christmas
 
-A real-time WebGL / Three.js 3D ASCII Christmas storytelling experience featuring a 5-scene audio-synchronized film opening, custom GLSL shaders, selective HDR bloom, interactive snow physics, a 3-bus Web Audio soundtrack, and personalized shareable gift hunts.
+An interactive 3D ASCII Christmas tree and audio-synchronized storytelling experience built for desktop and mobile browsers. Every tree needle, ornament, gift box, star, and snowflake is rendered in real time as monospace ASCII characters in WebGL.
 
-## Highlights
+**Live Demo:** https://akshxdhh.github.io/ascii-christmas/
 
-- **100% Pure 3D ASCII Sculpture:** Layered evergreen foliage (`#`, `%`, `&`, `X`, `V`, `*`, `+`), bark trunk (`|`, `H`, `:`), 3D spherical ornaments (`@`, `O`, `0`, `o`, `*`), 3D golden starburst, wrapped gift boxes with bows, snowfall, stars, and ground snow contours rendered via instanced monospace glyphs.
-- **5-Scene Audio-Synchronized Film Intro (*The Last Christmas Star*):**
-  1. *The Silence* — Midnight snowfall, winter wind, distant cathedral bells, and sparse piano.
-  2. *The Star* — Golden star awakens in the winter sky.
-  3. *The Awakening* — Golden stardust cascades downward.
-  4. *The Creation* — Existing 3D ASCII tree assembles from swirling particles while fairy lights flicker on.
-  5. *The Reveal* — Brief silence, blazing star illumination, orchestral crescendo, and `MERRY CHRISTMAS` reveal in royal `Cinzel Decorative` typography.
-- **3-Bus Web Audio Engine:** Independent `Master`, `Voice`, `SFX / Bells`, and `Orchestra` sliders with automatic narration ducking and mute control.
-- **Interactive Snow & Gift Hunt:** Pointer hover creates a 3D snow breeze; clicking/tapping triggers radial snow gusts. Visitors arriving via a personalized share link (`?to=Name&msg=...`) can tap the 3D gift boxes under the tree to discover their hidden gift card and random Christmas wish.
+## Tech Stack
 
-## Personalized Share Links
+- **3D & Shaders:** Three.js, Instanced WebGL Geometry, Custom GLSL Shaders, Selective HDR Bloom (`UnrealBloomPass`)
+- **Audio:** Web Audio API (layered soundtrack, atmospheric SFX, synced voiceover narration)
+- **Frontend & Tooling:** Vanilla JavaScript (ES Modules), HTML5 Canvas ASCII Atlas, CSS3, Vite
+- **Deployment:** GitHub Actions & GitHub Pages
 
-Share a personalized experience using query parameters (or via the **Share (`↗`)** button in the bottom control pill):
+## How to Use
 
-```text
-https://akshxdhh.github.io/ascii-christmas/?to=Sarah&msg=Warmest+wishes+this+Christmas!
-```
+1. **Start the Story:** Click **ENTER EXPERIENCE** (or **Skip** anytime during the narration).
+2. **Explore in 3D:** Drag or swipe to orbit, pinch or scroll to zoom, and move across or tap the sky to stir the snow.
+3. **Open a Gift:** Tap any gift box beneath the tree to reveal a Christmas wish card.
+4. **Share a Greeting:** Use **↗ Share** in the bottom control bar to create a private greeting link for someone special (names and notes stay encoded inside a short opaque token), plus **♫ / ≡** for audio controls, **↻** to toggle rotation, **⌖** to re-center, and **✦** to replay.
 
-## Local Development
+Run locally:
 
 ```bash
 npm install
 npm run dev
 ```
 
-Build for production:
+## Credits
 
-```bash
-npm run build
-```
-
-## License
-
-Released under the [MIT License](./LICENSE) — © 2026 [akshxdhh](https://github.com/akshxdhh).
+- **Creator & Developer:** [akshxdhh](https://github.com/akshxdhh)
+- **Typography:** Cinzel Decorative, Cinzel, Playfair Display, JetBrains Mono (Google Fonts)
+- **License:** [MIT](./LICENSE)

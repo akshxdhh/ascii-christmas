@@ -64,6 +64,85 @@ function sanitizeText(raw, maxLen = 40) {
     .slice(0, maxLen);
 }
 
+const TOKEN_TEXT_ENCODER = new TextEncoder();
+const TOKEN_TEXT_DECODER = new TextDecoder();
+
+function nextKeystreamByte(state) {
+  const s = (Math.imul(state ^ (state >>> 15), 0x85ebca6b) + 0x9e3779b9) >>> 0;
+  return { state: s, byte: (s >>> 16) & 0xff };
+}
+
+function encodeGreetingToken(name, note) {
+  const plainBytes = TOKEN_TEXT_ENCODER.encode(JSON.stringify([name, note]));
+  const salt = new Uint8Array(2);
+  if (window.crypto && window.crypto.getRandomValues) {
+    window.crypto.getRandomValues(salt);
+  } else {
+    salt[0] = Math.floor(Math.random() * 256);
+    salt[1] = Math.floor(Math.random() * 256);
+  }
+
+  let state = (0x811c9dc5 ^ (salt[0] << 16) ^ (salt[1] << 8) ^ 0x4b6a5368) >>> 0;
+  const out = new Uint8Array(2 + plainBytes.length + 1);
+  out[0] = salt[0];
+  out[1] = salt[1];
+
+  let checksum = 0x5a;
+  for (let i = 0; i < plainBytes.length; i++) {
+    checksum = (checksum + plainBytes[i] * (i + 1)) & 0xff;
+    const step = nextKeystreamByte(state);
+    state = step.state;
+    out[2 + i] = plainBytes[i] ^ step.byte;
+  }
+  const chkStep = nextKeystreamByte(state);
+  out[2 + plainBytes.length] = checksum ^ chkStep.byte;
+
+  let bin = '';
+  for (let i = 0; i < out.length; i++) {
+    bin += String.fromCharCode(out[i]);
+  }
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function decodeGreetingToken(token) {
+  if (!token || typeof token !== 'string' || !/^[A-Za-z0-9_-]{4,320}$/.test(token)) {
+    return { name: '', note: '' };
+  }
+  try {
+    const padded = token.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((token.length + 3) % 4);
+    const bin = atob(padded);
+    if (bin.length < 4) return { name: '', note: '' };
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) {
+      bytes[i] = bin.charCodeAt(i);
+    }
+
+    let state = (0x811c9dc5 ^ (bytes[0] << 16) ^ (bytes[1] << 8) ^ 0x4b6a5368) >>> 0;
+    const plainLen = bytes.length - 3;
+    const plain = new Uint8Array(plainLen);
+    let checksum = 0x5a;
+    for (let i = 0; i < plainLen; i++) {
+      const step = nextKeystreamByte(state);
+      state = step.state;
+      plain[i] = bytes[2 + i] ^ step.byte;
+      checksum = (checksum + plain[i] * (i + 1)) & 0xff;
+    }
+    const chkStep = nextKeystreamByte(state);
+    if ((bytes[bytes.length - 1] ^ chkStep.byte) !== checksum) {
+      return { name: '', note: '' };
+    }
+
+    const parsed = JSON.parse(TOKEN_TEXT_DECODER.decode(plain));
+    if (!Array.isArray(parsed)) return { name: '', note: '' };
+    return {
+      name: sanitizeText(parsed[0], 32),
+      note: sanitizeText(parsed[1], 64),
+    };
+  } catch {
+    return { name: '', note: '' };
+  }
+}
+
 const CHRISTMAS_WISHES = [
   (n) => `May the quiet magic of this winter night wrap your days in warmth, ${n}, and fill every corner of your year with joy.`,
   (n) => `Wishing you starlit evenings, warm laughter, and moments worth treasuring forever, ${n}.`,
@@ -268,9 +347,20 @@ function createInteractiveSnowSystem(atlasTexture, count) {
   const pointerVel = new THREE.Vector2(0, 0);
   let pointerActive = false;
 
-  const updatePointer = (clientX, clientY) => {
-    const nx = (clientX / window.innerWidth) * 2 - 1;
-    const ny = -(clientY / window.innerHeight) * 2 + 1;
+  const clientToNdc = (clientX, clientY, domElement) => {
+    const rect = domElement?.getBoundingClientRect?.();
+    const w = rect && rect.width > 0 ? rect.width : window.innerWidth;
+    const h = rect && rect.height > 0 ? rect.height : window.innerHeight;
+    const left = rect ? rect.left : 0;
+    const top = rect ? rect.top : 0;
+    return {
+      x: ((clientX - left) / w) * 2 - 1,
+      y: -((clientY - top) / h) * 2 + 1,
+    };
+  };
+
+  const updatePointer = (clientX, clientY, domElement) => {
+    const { x: nx, y: ny } = clientToNdc(clientX, clientY, domElement);
     if (pointerActive) {
       pointerVel.set(nx - pointerNdc.x, ny - pointerNdc.y);
     }
@@ -278,9 +368,8 @@ function createInteractiveSnowSystem(atlasTexture, count) {
     pointerActive = true;
   };
 
-  const triggerGust = (clientX, clientY, camera, target) => {
-    const nx = (clientX / window.innerWidth) * 2 - 1;
-    const ny = -(clientY / window.innerHeight) * 2 + 1;
+  const triggerGust = (clientX, clientY, camera, target, domElement) => {
+    const { x: nx, y: ny } = clientToNdc(clientX, clientY, domElement);
     raycaster.setFromCamera({ x: nx, y: ny }, camera);
     const depthDist = camera.position.distanceTo(target);
     const hitPoint = raycaster.ray.origin
@@ -470,8 +559,8 @@ function initScene() {
   const defaultTarget = new THREE.Vector3(0, 4.42, 0);
   const computeCameraZ = () => {
     const aspect = window.innerWidth / window.innerHeight;
-    if (aspect < 0.72) return 22.8;
-    if (aspect < 1.0) return 18.6 / Math.max(0.62, aspect * 0.94);
+    if (aspect < 0.72) return 19.8;
+    if (aspect < 1.0) return 18.0 / Math.max(0.68, aspect * 0.96);
     return 18.6;
   };
   camera.position.set(0, 5.2, 13.2);
@@ -481,8 +570,8 @@ function initScene() {
   controls.enableDamping = true;
   controls.dampingFactor = 0.05;
   controls.enablePan = false;
-  controls.minDistance = 7.0;
-  controls.maxDistance = 30.0;
+  controls.minDistance = 6.5;
+  controls.maxDistance = 28.0;
   controls.minPolarAngle = Math.PI * 0.16;
   controls.maxPolarAngle = Math.PI * 0.492;
   controls.enabled = false;
@@ -678,7 +767,6 @@ function initScene() {
   const giftCardCustom = document.getElementById('gift-card-custom');
   const btnCloseGift = document.getElementById('btn-close-gift');
   const btnDoneGift = document.getElementById('btn-done-gift');
-  const btnAnotherWish = document.getElementById('btn-another-wish');
 
   let specialGiftId = Math.floor(Math.random() * treeData.giftBoxes.length);
   let giftPulseStrength = 0;
@@ -729,17 +817,19 @@ function initScene() {
   giftCardModal.addEventListener('click', (e) => {
     if (e.target === giftCardModal) giftCardModal.hidden = true;
   });
-  btnAnotherWish.addEventListener('click', () => {
-    giftCardMessage.textContent = pickRandomWish(activeRecipient);
-  });
 
-  const intersectGiftBox = (clientX, clientY) => {
+  const intersectGiftBox = (clientX, clientY, isTouchInput = navigator.maxTouchPoints > 0) => {
     if (!document.body.classList.contains('experience-revealed')) return null;
-    const nx = (clientX / window.innerWidth) * 2 - 1;
-    const ny = -(clientY / window.innerHeight) * 2 + 1;
+    const rect = canvas.getBoundingClientRect();
+    const w = rect.width > 0 ? rect.width : window.innerWidth;
+    const h = rect.height > 0 ? rect.height : window.innerHeight;
+    const nx = ((clientX - rect.left) / w) * 2 - 1;
+    const ny = -((clientY - rect.top) / h) * 2 + 1;
+
+    camera.updateMatrixWorld();
     giftRaycaster.setFromCamera({ x: nx, y: ny }, camera);
 
-    treeGroup.updateMatrixWorld();
+    treeGroup.updateMatrixWorld(true);
     invTreeMatrix.copy(treeGroup.matrixWorld).invert();
     localRay.copy(giftRaycaster.ray).applyMatrix4(invTreeMatrix);
 
@@ -748,7 +838,7 @@ function initScene() {
     const hitPoint = new THREE.Vector3();
     const boxBounds = new THREE.Box3();
     const localOrigin = new THREE.Vector3();
-    const localDir = new THREE.Vector3();
+    const localDir = new THREE.Ray().direction;
     const rotatedRay = new THREE.Ray();
 
     for (const g of treeData.giftBoxes) {
@@ -766,9 +856,9 @@ function initScene() {
       localDir.set(dx * cosR - dz * sinR, dy, dx * sinR + dz * cosR).normalize();
 
       rotatedRay.set(localOrigin, localDir);
-      const pad = 0.16;
-      boxBounds.min.set(-g.w * 0.5 - pad, -0.06, -g.d * 0.5 - pad);
-      boxBounds.max.set(g.w * 0.5 + pad, g.h + 0.18, g.d * 0.5 + pad);
+      const pad = isTouchInput ? 0.42 : 0.24;
+      boxBounds.min.set(-g.w * 0.5 - pad, -0.10, -g.d * 0.5 - pad);
+      boxBounds.max.set(g.w * 0.5 + pad, g.h + 0.26, g.d * 0.5 + pad);
 
       if (rotatedRay.intersectBox(boxBounds, hitPoint)) {
         const dSq = localOrigin.distanceToSquared(hitPoint);
@@ -778,32 +868,79 @@ function initScene() {
         }
       }
     }
-    return bestBox;
+    if (bestBox) return bestBox;
+
+    // Screen-space projected fallback so taps on small/rotating gifts on mobile always register
+    const projCenter = new THREE.Vector3();
+    const tapX = clientX - rect.left;
+    const tapY = clientY - rect.top;
+    const hitRadiusPx = isTouchInput ? 52 : 30;
+    let bestScreenBox = null;
+    let bestScreenScore = Infinity;
+
+    for (const g of treeData.giftBoxes) {
+      projCenter.set(g.x, g.y + g.h * 0.5, g.z).applyMatrix4(treeGroup.matrixWorld).project(camera);
+      if (projCenter.z < -1 || projCenter.z > 1) continue;
+      const sx = (projCenter.x * 0.5 + 0.5) * w;
+      const sy = (-projCenter.y * 0.5 + 0.5) * h;
+      const pxDist = Math.hypot(tapX - sx, tapY - sy);
+      if (pxDist <= hitRadiusPx) {
+        const score = pxDist + projCenter.z * 8;
+        if (score < bestScreenScore) {
+          bestScreenScore = score;
+          bestScreenBox = g;
+        }
+      }
+    }
+    return bestScreenBox;
   };
 
   // Pointer & Touch Snow Physics + Gift Box Taps
   let downX = 0;
   let downY = 0;
   let downTime = 0;
+  let activePointerId = null;
+  let multiTouchUsed = false;
 
   canvas.addEventListener('pointerdown', (e) => {
-    downX = e.clientX;
-    downY = e.clientY;
-    downTime = performance.now();
-    snow.updatePointer(e.clientX, e.clientY);
+    if (activePointerId === null) {
+      activePointerId = e.pointerId;
+      multiTouchUsed = false;
+      downX = e.clientX;
+      downY = e.clientY;
+      downTime = performance.now();
+    } else if (e.pointerId !== activePointerId) {
+      multiTouchUsed = true;
+    }
+    snow.updatePointer(e.clientX, e.clientY, canvas);
   });
 
   canvas.addEventListener('pointermove', (e) => {
-    snow.updatePointer(e.clientX, e.clientY);
-    const hoveredBox = intersectGiftBox(e.clientX, e.clientY);
-    canvas.style.cursor = hoveredBox ? 'pointer' : '';
+    snow.updatePointer(e.clientX, e.clientY, canvas);
+    if (e.pointerType !== 'touch') {
+      const hoveredBox = intersectGiftBox(e.clientX, e.clientY, false);
+      canvas.style.cursor = hoveredBox ? 'pointer' : '';
+    }
   });
 
   canvas.addEventListener('pointerup', (e) => {
+    const isPrimaryTap = !multiTouchUsed && (activePointerId === null || e.pointerId === activePointerId);
+    if (e.pointerId === activePointerId) {
+      activePointerId = null;
+    }
+    if (!isPrimaryTap) {
+      multiTouchUsed = false;
+      return;
+    }
+
+    const isTouchInput = e.pointerType === 'touch' || navigator.maxTouchPoints > 0;
     const dist = Math.hypot(e.clientX - downX, e.clientY - downY);
     const elapsed = performance.now() - downTime;
-    if (dist < 10 && elapsed < 380) {
-      const hitBox = intersectGiftBox(e.clientX, e.clientY);
+    const maxDist = isTouchInput ? 32 : 16;
+    const maxMs = isTouchInput ? 680 : 450;
+
+    if (dist <= maxDist && elapsed <= maxMs) {
+      const hitBox = intersectGiftBox(e.clientX, e.clientY, isTouchInput);
       if (hitBox) {
         giftMat.uniforms.uPulseBoxId.value = hitBox.id;
         giftPulseStrength = 1.0;
@@ -812,7 +949,8 @@ function initScene() {
           .applyMatrix4(treeGroup.matrixWorld);
         snow.triggerBurstAtWorld(worldCenter);
 
-        if (!activeRecipient || hitBox.id === specialGiftId) {
+        const foundByTrying = clueIndex >= 2;
+        if (!activeRecipient || hitBox.id === specialGiftId || foundByTrying) {
           audioEngine.playGiftTap(true);
           openGiftCardModal();
           if (giftHuntHint) giftHuntHint.hidden = true;
@@ -822,9 +960,15 @@ function initScene() {
           clueIndex += 1;
         }
       } else {
-        snow.triggerGust(e.clientX, e.clientY, camera, controls.target);
+        snow.triggerGust(e.clientX, e.clientY, camera, controls.target, canvas);
       }
     }
+  });
+
+  canvas.addEventListener('pointercancel', () => {
+    activePointerId = null;
+    multiTouchUsed = false;
+    snow.clearPointer();
   });
 
   canvas.addEventListener('pointerleave', () => {
@@ -867,7 +1011,13 @@ function initScene() {
   };
 
   const urlParams = new URLSearchParams(window.location.search);
-  applyGreeting(urlParams.get('to'), urlParams.get('msg'));
+  const encodedGreeting = urlParams.get('c');
+  if (encodedGreeting) {
+    const decoded = decodeGreetingToken(encodedGreeting);
+    applyGreeting(decoded.name, decoded.note);
+  } else {
+    applyGreeting('', '');
+  }
 
   // Audio Engine & Preload
   const audioEngine = new CinematicAudioEngine();
@@ -915,6 +1065,7 @@ function initScene() {
     giftCardModal.hidden = true;
     giftToast.hidden = true;
     specialGiftId = Math.floor(Math.random() * treeData.giftBoxes.length);
+    clueIndex = 0;
     if (giftHuntHint) giftHuntHint.hidden = !activeRecipient;
     btnMixer.setAttribute('aria-expanded', 'false');
     controls.enabled = false;
@@ -1041,8 +1192,9 @@ function initScene() {
     }
     const n = sanitizeText(nameInput.value, 32);
     const m = sanitizeText(msgInput.value, 64);
-    if (n) base.searchParams.set('to', n);
-    if (m) base.searchParams.set('msg', m);
+    if (n || m) {
+      base.searchParams.set('c', encodeGreetingToken(n, m));
+    }
     return base.toString();
   };
 
@@ -1090,11 +1242,10 @@ function initScene() {
   }
   btnNativeShare.addEventListener('click', async () => {
     const url = buildShareUrl();
-    const n = sanitizeText(nameInput.value, 32);
     try {
       await navigator.share({
         title: 'The Last Christmas Star · 3D ASCII',
-        text: n ? `A personalized Christmas story for ${n}` : 'A 3D ASCII Christmas experience for you',
+        text: 'A 3D ASCII Christmas experience for you',
         url,
       });
     } catch {

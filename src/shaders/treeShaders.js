@@ -5,6 +5,13 @@
  */
 import * as THREE from 'three';
 
+export const ZOOM_SCALE_GLSL = /* glsl */ `
+float computeZoomScale(float viewDist, float refDist, float maxBoost) {
+  float ratio = max(1.0, viewDist / refDist);
+  return clamp(mix(1.0, ratio, 0.90), 1.0, maxBoost);
+}
+`;
+
 export const ATLAS_SAMPLE_GLSL = /* glsl */ `
 vec4 sampleAtlasGlyph(sampler2D atlas, float glyphIndex, vec2 quadUv) {
   float idx = clamp(floor(glyphIndex + 0.5), 0.0, 31.0);
@@ -54,6 +61,7 @@ export function createFoliageMaterial(atlasTexture) {
       varying float vAlpha;
 
       ${ATLAS_SAMPLE_GLSL}
+      ${ZOOM_SCALE_GLSL}
 
       float mapFoliageGlyph(float norm) {
         float stepIdx = floor(clamp(norm, 0.0, 0.999) * 7.0);
@@ -165,7 +173,8 @@ export function createFoliageMaterial(atlasTexture) {
         vAlpha = mix(0.84, 1.0, radialDepth) * smoothstep(0.02, 0.35, buildP);
 
         vec4 mvPosition = viewMatrix * worldCenter;
-        float size = uGlyphScale * mix(1.12, 0.86, aMeta.x) * (0.88 + 0.24 * aMeta.z) * (0.45 + 0.55 * buildP);
+        float zoomScale = computeZoomScale(max(1.0, -mvPosition.z), 14.5, 2.35);
+        float size = uGlyphScale * mix(1.12, 0.86, aMeta.x) * (0.88 + 0.24 * aMeta.z) * (0.45 + 0.55 * buildP) * zoomScale;
         mvPosition.xy += position.xy * size;
 
         gl_Position = projectionMatrix * mvPosition;
@@ -183,20 +192,20 @@ export function createFoliageMaterial(atlasTexture) {
       ${ATLAS_SAMPLE_GLSL}
 
       void main() {
-        if (vAlpha < 0.03) discard;
+        if (vAlpha < 0.02) discard;
         vec4 tex = sampleAtlasGlyph(uAtlas, vGlyphIdx, vUv);
-        float sharp = smoothstep(0.20, 0.56, tex.r);
-        float halo = tex.g * vGlow;
+        float sharp = smoothstep(0.08, 0.44, tex.r);
+        float halo = tex.g * max(vGlow, 0.14);
         float alpha = clamp((sharp + halo * 0.65) * vAlpha, 0.0, 1.0);
-        if (alpha < 0.04) discard;
+        if (alpha < 0.02) discard;
 
-        vec3 outCol = vColor * sharp + vColor * 0.9 * halo;
+        vec3 outCol = vColor * sharp + vColor * 0.95 * halo;
         gl_FragColor = vec4(outCol, alpha);
       }
     `,
     transparent: true,
     depthWrite: true,
-    alphaTest: 0.04,
+    alphaTest: 0.02,
   });
 }
 
@@ -220,6 +229,8 @@ export function createTrunkMaterial(atlasTexture) {
       varying vec3 vColor;
       varying float vAlpha;
 
+      ${ZOOM_SCALE_GLSL}
+
       void main() {
         vUv = uv;
         float p = smoothstep(0.32 + (1.0 - aMeta.x) * 0.35, 0.68 + (1.0 - aMeta.x) * 0.30, uCreation);
@@ -239,7 +250,8 @@ export function createTrunkMaterial(atlasTexture) {
         vGlyphIdx = aMeta.z > 0.5 ? 15.0 : (aMeta.y > 0.42 ? 16.0 : 6.0);
 
         vec4 mvPosition = viewMatrix * worldCenter;
-        mvPosition.xy += position.xy * uGlyphScale * (0.9 + 0.2 * aMeta.y) * (0.5 + 0.5 * p);
+        float zoomScale = computeZoomScale(max(1.0, -mvPosition.z), 14.5, 2.35);
+        mvPosition.xy += position.xy * uGlyphScale * (0.9 + 0.2 * aMeta.y) * (0.5 + 0.5 * p) * zoomScale;
         gl_Position = projectionMatrix * mvPosition;
       }
     `,
@@ -253,16 +265,16 @@ export function createTrunkMaterial(atlasTexture) {
       ${ATLAS_SAMPLE_GLSL}
 
       void main() {
-        if (vAlpha < 0.05) discard;
+        if (vAlpha < 0.03) discard;
         vec4 tex = sampleAtlasGlyph(uAtlas, vGlyphIdx, vUv);
-        float alpha = smoothstep(0.20, 0.56, tex.r) * vAlpha;
-        if (alpha < 0.08) discard;
+        float alpha = smoothstep(0.08, 0.46, tex.r) * vAlpha;
+        if (alpha < 0.03) discard;
         gl_FragColor = vec4(vColor, alpha);
       }
     `,
     transparent: true,
     depthWrite: true,
-    alphaTest: 0.08,
+    alphaTest: 0.03,
   });
 }
 
@@ -288,6 +300,7 @@ export function createOrnamentClusterMaterial(atlasTexture) {
       varying float vAlpha;
 
       ${ATLAS_SAMPLE_GLSL}
+      ${ZOOM_SCALE_GLSL}
 
       void main() {
         vUv = uv;
@@ -334,7 +347,8 @@ export function createOrnamentClusterMaterial(atlasTexture) {
         vGlow = 0.24 + spec * 0.55 + sweep * 0.58;
 
         vec4 mvPosition = viewMatrix * worldCenter;
-        mvPosition.xy += position.xy * aMeta.w * (0.4 + 0.6 * p);
+        float zoomScale = computeZoomScale(max(1.0, -mvPosition.z), 14.5, 2.25);
+        mvPosition.xy += position.xy * aMeta.w * (0.4 + 0.6 * p) * zoomScale;
         gl_Position = projectionMatrix * mvPosition;
       }
     `,
@@ -349,18 +363,18 @@ export function createOrnamentClusterMaterial(atlasTexture) {
       ${ATLAS_SAMPLE_GLSL}
 
       void main() {
-        if (vAlpha < 0.03) discard;
+        if (vAlpha < 0.02) discard;
         vec4 tex = sampleAtlasGlyph(uAtlas, vGlyphIdx, vUv);
-        float sharp = smoothstep(0.18, 0.56, tex.r);
+        float sharp = smoothstep(0.08, 0.44, tex.r);
         float halo = tex.g * vGlow;
         float alpha = clamp((sharp + halo * 0.55) * vAlpha, 0.0, 1.0);
-        if (alpha < 0.05) discard;
+        if (alpha < 0.02) discard;
         gl_FragColor = vec4(vColor * sharp + vColor * 0.75 * halo, alpha);
       }
     `,
     transparent: true,
     depthWrite: true,
-    alphaTest: 0.05,
+    alphaTest: 0.02,
   });
 }
 
@@ -391,6 +405,7 @@ export function createGiftBoxMaterial(atlasTexture) {
       varying float vAlpha;
 
       ${ATLAS_SAMPLE_GLSL}
+      ${ZOOM_SCALE_GLSL}
 
       vec3 paletteWrapColor(float id) {
         if (id < 0.5) return vec3(0.92, 0.14, 0.22);
@@ -429,15 +444,16 @@ export function createGiftBoxMaterial(atlasTexture) {
         vec3 ribbon = paletteRibbonColor(aMeta.y);
         vec3 base = mix(wrap, ribbon, aMeta.z);
 
-        vec3 shaded = base * (0.56 + diff * 0.72 + topLight);
-        shaded += vec3(0.05, 0.28, 0.14) * max(N.y, 0.0) * 0.28;
-        shaded += vec3(1.10, 0.94, 0.60) * (sweep * 0.54 + aMeta.z * 0.34 + isPulsed * uPulseStrength * 0.85);
+        vec3 shaded = base * (0.72 + diff * 0.72 + topLight);
+        shaded += vec3(0.06, 0.30, 0.16) * max(N.y, 0.0) * 0.28;
+        shaded += vec3(1.12, 0.95, 0.62) * (sweep * 0.54 + aMeta.z * 0.42 + isPulsed * uPulseStrength * 0.90);
 
         vColor = shaded;
-        vGlow = 0.16 + aMeta.z * 0.58 + sweep * 0.58 + isPulsed * uPulseStrength * 0.9;
+        vGlow = 0.26 + aMeta.z * 0.66 + sweep * 0.58 + isPulsed * uPulseStrength * 0.95;
 
         vec4 mvPosition = viewMatrix * worldCenter;
-        mvPosition.xy += position.xy * aMeta.w * (0.5 + 0.5 * p) * (1.0 + isPulsed * uPulseStrength * 0.18);
+        float zoomScale = computeZoomScale(max(1.0, -mvPosition.z), 14.0, 2.55);
+        mvPosition.xy += position.xy * (aMeta.w * 1.14) * (0.5 + 0.5 * p) * (1.0 + isPulsed * uPulseStrength * 0.22) * zoomScale;
         gl_Position = projectionMatrix * mvPosition;
       }
     `,
@@ -452,18 +468,18 @@ export function createGiftBoxMaterial(atlasTexture) {
       ${ATLAS_SAMPLE_GLSL}
 
       void main() {
-        if (vAlpha < 0.04) discard;
+        if (vAlpha < 0.02) discard;
         vec4 tex = sampleAtlasGlyph(uAtlas, vGlyphIdx, vUv);
-        float sharp = smoothstep(0.18, 0.56, tex.r);
+        float sharp = smoothstep(0.08, 0.44, tex.r);
         float halo = tex.g * vGlow;
-        float alpha = clamp((sharp + halo * 0.55) * vAlpha, 0.0, 1.0);
-        if (alpha < 0.06) discard;
-        gl_FragColor = vec4(vColor * sharp + vColor * 0.8 * halo, alpha);
+        float alpha = clamp((sharp + halo * 0.60) * vAlpha, 0.0, 1.0);
+        if (alpha < 0.02) discard;
+        gl_FragColor = vec4(vColor * sharp + vColor * 0.85 * halo, alpha);
       }
     `,
     transparent: true,
     depthWrite: true,
-    alphaTest: 0.06,
+    alphaTest: 0.02,
   });
 }
 
@@ -489,6 +505,7 @@ export function createTreeBaseMaterial(atlasTexture) {
       varying float vAlpha;
 
       ${ATLAS_SAMPLE_GLSL}
+      ${ZOOM_SCALE_GLSL}
 
       void main() {
         vUv = uv;
@@ -535,7 +552,8 @@ export function createTreeBaseMaterial(atlasTexture) {
         vAlpha = alpha;
 
         vec4 mvPosition = viewMatrix * worldCenter;
-        mvPosition.xy += position.xy * aMeta.w * (0.5 + 0.5 * p);
+        float zoomScale = computeZoomScale(max(1.0, -mvPosition.z), 14.5, 2.30);
+        mvPosition.xy += position.xy * aMeta.w * (0.5 + 0.5 * p) * zoomScale;
         gl_Position = projectionMatrix * mvPosition;
       }
     `,
@@ -550,18 +568,18 @@ export function createTreeBaseMaterial(atlasTexture) {
       ${ATLAS_SAMPLE_GLSL}
 
       void main() {
-        if (vAlpha < 0.03) discard;
+        if (vAlpha < 0.02) discard;
         vec4 tex = sampleAtlasGlyph(uAtlas, vGlyphIdx, vUv);
-        float sharp = smoothstep(0.18, 0.56, tex.r);
+        float sharp = smoothstep(0.08, 0.44, tex.r);
         float halo = tex.g * vGlow;
         float alpha = clamp((sharp + halo * 0.5) * vAlpha, 0.0, 1.0);
-        if (alpha < 0.04) discard;
+        if (alpha < 0.02) discard;
         gl_FragColor = vec4(vColor * sharp + vColor * 0.75 * halo, alpha);
       }
     `,
     transparent: true,
     depthWrite: true,
-    alphaTest: 0.04,
+    alphaTest: 0.02,
   });
 }
 
@@ -585,6 +603,8 @@ export function createStarClusterMaterial(atlasTexture) {
       varying float vGlow;
       varying float vAlpha;
 
+      ${ZOOM_SCALE_GLSL}
+
       void main() {
         vUv = uv;
         vGlyphIdx = aMeta.x;
@@ -602,7 +622,8 @@ export function createStarClusterMaterial(atlasTexture) {
         vec3 expanded = aOffset * (0.18 + 0.82 * scaleAwaken);
         vec4 worldCenter = modelMatrix * vec4(expanded, 1.0);
         vec4 mvPosition = viewMatrix * worldCenter;
-        mvPosition.xy += position.xy * aMeta.w * (0.94 + 0.10 * shimmer) * (0.25 + 0.75 * scaleAwaken);
+        float zoomScale = computeZoomScale(max(1.0, -mvPosition.z), 14.5, 2.25);
+        mvPosition.xy += position.xy * aMeta.w * (0.94 + 0.10 * shimmer) * (0.25 + 0.75 * scaleAwaken) * zoomScale;
         gl_Position = projectionMatrix * mvPosition;
       }
     `,
@@ -619,16 +640,16 @@ export function createStarClusterMaterial(atlasTexture) {
       void main() {
         if (vAlpha < 0.02) discard;
         vec4 tex = sampleAtlasGlyph(uAtlas, vGlyphIdx, vUv);
-        float sharp = smoothstep(0.16, 0.54, tex.r);
+        float sharp = smoothstep(0.08, 0.44, tex.r);
         float halo = tex.g * vGlow;
         float alpha = clamp((sharp + halo * 0.72) * vAlpha, 0.0, 1.0);
-        if (alpha < 0.03) discard;
+        if (alpha < 0.02) discard;
         gl_FragColor = vec4(vColor * sharp + vec3(1.0, 0.85, 0.36) * halo * 0.95, alpha);
       }
     `,
     transparent: true,
     depthWrite: true,
-    alphaTest: 0.03,
+    alphaTest: 0.02,
   });
 }
 
@@ -653,6 +674,8 @@ export function createFairyLightMaterial(atlasTexture) {
       varying float vWarmth;
       varying float vLit;
 
+      ${ZOOM_SCALE_GLSL}
+
       void main() {
         vUv = uv;
         // Flicker on one by one organically across the tree
@@ -667,7 +690,8 @@ export function createFairyLightMaterial(atlasTexture) {
 
         vec4 worldCenter = modelMatrix * vec4(aOffset, 1.0);
         vec4 mvPosition = viewMatrix * worldCenter;
-        float size = aParams.w * (0.9 + 0.38 * vTwinkle) * vLit;
+        float zoomScale = computeZoomScale(max(1.0, -mvPosition.z), 14.5, 2.20);
+        float size = aParams.w * (0.9 + 0.38 * vTwinkle) * vLit * zoomScale;
         mvPosition.xy += position.xy * size;
 
         gl_Position = projectionMatrix * mvPosition;
@@ -685,12 +709,12 @@ export function createFairyLightMaterial(atlasTexture) {
       ${ATLAS_SAMPLE_GLSL}
 
       void main() {
-        if (vLit < 0.03) discard;
+        if (vLit < 0.02) discard;
         vec4 tex = sampleAtlasGlyph(uAtlas, vGlyphIdx, vUv);
-        float sharp = smoothstep(0.18, 0.54, tex.r);
+        float sharp = smoothstep(0.08, 0.44, tex.r);
         float halo = tex.g * 0.62;
         float alpha = clamp((sharp + halo * 0.62) * vTwinkle * vLit, 0.0, 1.0);
-        if (alpha < 0.03) discard;
+        if (alpha < 0.02) discard;
 
         vec3 amber = vec3(1.26, 0.72, 0.18);
         vec3 champagne = vec3(1.46, 1.24, 0.74);
@@ -782,6 +806,8 @@ export function createInteractiveSnowMaterial(atlasTexture) {
       varying float vAlpha;
       varying float vSparkle;
 
+      ${ZOOM_SCALE_GLSL}
+
       void main() {
         vUv = uv;
         vGlyphIdx = aMeta.x;
@@ -789,11 +815,12 @@ export function createInteractiveSnowMaterial(atlasTexture) {
 
         vec4 mvPosition = viewMatrix * vec4(aOffset, 1.0);
         float dist = max(1.0, -mvPosition.z);
-        float distFade = smoothstep(26.0, 7.5, dist) * smoothstep(1.4, 3.6, dist);
+        float distFade = smoothstep(38.0, 8.5, dist) * smoothstep(1.2, 3.4, dist);
+        float zoomScale = computeZoomScale(dist, 16.0, 2.0);
 
         vAlpha = aMeta.z * distFade * uSnowIntensity;
         float scaleBoost = 1.0 + aMeta.w * 0.52;
-        mvPosition.xy += position.xy * (aMeta.y * scaleBoost);
+        mvPosition.xy += position.xy * (aMeta.y * scaleBoost * zoomScale);
 
         gl_Position = projectionMatrix * mvPosition;
       }
@@ -811,7 +838,7 @@ export function createInteractiveSnowMaterial(atlasTexture) {
       void main() {
         if (vAlpha < 0.02) discard;
         vec4 tex = sampleAtlasGlyph(uAtlas, vGlyphIdx, vUv);
-        float sharp = smoothstep(0.20, 0.58, tex.r);
+        float sharp = smoothstep(0.10, 0.48, tex.r);
         float halo = tex.g * (0.08 + vSparkle * 0.42);
         float alpha = clamp((sharp + halo * 0.35) * vAlpha, 0.0, 1.0);
         if (alpha < 0.03) discard;

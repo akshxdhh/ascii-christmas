@@ -3,7 +3,7 @@
  * @copyright 2026 akshxdhh
  */
 import * as THREE from 'three';
-import { ATLAS_SAMPLE_GLSL } from './treeShaders.js';
+import { ATLAS_SAMPLE_GLSL, ZOOM_SCALE_GLSL } from './treeShaders.js';
 
 export function createSkyMaterial() {
   return new THREE.ShaderMaterial({
@@ -68,6 +68,8 @@ export function createStarfieldMaterial(atlasTexture) {
       varying vec3 vColor;
       varying float vAlpha;
 
+      ${ZOOM_SCALE_GLSL}
+
       void main() {
         vUv = uv;
         vGlyphIdx = aMeta.x;
@@ -128,6 +130,8 @@ export function createGroundAsciiMaterial(atlasTexture) {
       varying vec3 vColor;
       varying float vAlpha;
 
+      ${ZOOM_SCALE_GLSL}
+
       void main() {
         vUv = uv;
         vGlyphIdx = aMeta.x;
@@ -149,7 +153,8 @@ export function createGroundAsciiMaterial(atlasTexture) {
 
         vec4 worldCenter = modelMatrix * vec4(aOffset, 1.0);
         vec4 mvPosition = viewMatrix * worldCenter;
-        mvPosition.xy += position.xy * aMeta.w;
+        float zoomScale = computeZoomScale(max(1.0, -mvPosition.z), 15.0, 2.15);
+        mvPosition.xy += position.xy * aMeta.w * zoomScale;
         gl_Position = projectionMatrix * mvPosition;
       }
     `,
@@ -165,10 +170,10 @@ export function createGroundAsciiMaterial(atlasTexture) {
 
       void main() {
         vec4 tex = sampleAtlasGlyph(uAtlas, vGlyphIdx, vUv);
-        float sharp = smoothstep(0.18, 0.56, tex.r);
+        float sharp = smoothstep(0.08, 0.44, tex.r);
         float halo = tex.g * 0.38;
         float alpha = clamp((sharp + halo) * vAlpha, 0.0, 1.0);
-        if (alpha < 0.03) discard;
+        if (alpha < 0.02) discard;
         gl_FragColor = vec4(vColor * (sharp + halo * 0.65), alpha);
       }
     `,
